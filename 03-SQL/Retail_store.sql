@@ -163,9 +163,9 @@ SELECT FirstName, LastName, Email FROM Customers;
 SELECT * FROM Customers
 WHERE Email = 'faith.akinyi@email.com';
 
-# Find the products that cost more than 
+# Find the products that cost more than  
 SELECT * FROM Products
-WHERE Price > 150;
+WHERE Price > 150; 
 
 # Show the products that cost more than 500 and the stock being less than 20
 SELECT * FROM Products
