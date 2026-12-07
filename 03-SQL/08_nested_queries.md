@@ -1,490 +1,795 @@
-# Lesson 7: Writing Combined SQL Queries
+# Nested Queries (Subqueries) in SQL
 
-## 1. Introduction
+## 1. Introduction to Nested Queries
 
-So far, we have learned SQL concepts individually. We have used SELECT to retrieve data, WHERE to filter records, JOIN to combine tables, GROUP BY to summarise information, HAVING to filter grouped results, and CASE WHEN to apply conditional logic.
+A nested query, also known as a subquery, is a SQL query written inside another SQL query.
 
-In real-world data analysis, these concepts are rarely used in isolation.
+The inner query is called the **subquery**, while the outer query is called the **main query**.
 
-A business question may require us to:
-- Retrieve information from several tables.
-- Filter records based on specific conditions.
-- Calculate totals or averages.
-- Group records into categories.
-- Filter groups based on aggregate results.
-- Classify records using conditional logic.
-- Sort the final results.
+The subquery retrieves information that the main query uses to complete a larger operation.
 
-Combined queries allow us to bring these concepts together to answer more complex business questions.
+Nested queries are useful when a business question requires information to be retrieved or calculated before the final result can be determined.
 
-## 2. Understanding the Structure of a Combined Query
+For example, a retail business may want to identify products whose prices are higher than the average price of all products.
 
-Consider a retail business that wants to analyse customer purchasing behaviour.
+To answer this question, SQL first needs to calculate the average product price. The main query can then compare individual product prices against that average.
 
-The management team wants to identify customers who have spent more than KSh 50,000 on purchases made from January 2026 onwards.
+This can be achieved using a nested query.
 
-To answer this question, we need to:
+## 2. General Structure of a Nested Query
 
-1. Retrieve customer information.
-2. Connect customers to their orders.
-3. Connect orders to the products purchased.
-4. Calculate the value of each purchase.
-5. Calculate total spending for each customer.
-6. Retain customers whose total spending exceeds KSh 50,000.
-7. Sort customers by their total spending.
-
-This requires several SQL concepts working together.
-
-A combined query generally follows this structure:
+A nested query follows this general structure:
 
 ```sql
-SELECT
-    columns,
-    aggregate_functions,
-    CASE expressions
-FROM table_name
-JOIN another_table
-    ON join_condition
-WHERE row_conditions
-GROUP BY grouping_columns
-HAVING group_conditions
-ORDER BY sorting_columns
-LIMIT number_of_records;
+SELECT column1, column2
+FROM TableName
+WHERE column_name operator (
+    SELECT column_name
+    FROM AnotherTable
+    WHERE condition
+);
 ```
 
-Not every query requires all these clauses. The structure depends on the business question being addressed.
+The inner query is enclosed in parentheses.
 
-## 3. Combining JOIN, WHERE, GROUP BY, HAVING and ORDER BY
-
-### Business problem
-
-The retail management team wants to identify customers who have spent more than KSh 50,000 on purchases made from January 2026 onwards.
-
-The results should display each customer's name and total spending, ordered from the highest spender to the lowest.
-
-### SQL query
+For example:
 
 ```sql
-SELECT
-    c.CustomerID,
-    c.FirstName,
-    c.LastName,
-    SUM(od.Quantity * p.Price) AS TotalSpent
-FROM Customers AS c
-INNER JOIN Orders AS o
-    ON c.CustomerID = o.CustomerID
-INNER JOIN OrderDetails AS od
-    ON o.OrderID = od.OrderID
-INNER JOIN Products AS p
-    ON od.ProductID = p.ProductID
-WHERE o.OrderDate >= '2026-01-01'
-GROUP BY
-    c.CustomerID,
-    c.FirstName,
-    c.LastName
-HAVING SUM(od.Quantity * p.Price) > 50000
-ORDER BY TotalSpent DESC;
-```
-
-### Understanding the query
-
-**Step 1: Retrieve the required information**
-
-```sql
-SELECT
-    c.CustomerID,
-    c.FirstName,
-    c.LastName,
-    SUM(od.Quantity * p.Price) AS TotalSpent
-```
-
-We select the customer details and calculate their total spending.
-
-**Step 2: Combine related tables**
-
-```sql
-FROM Customers AS c
-INNER JOIN Orders AS o
-    ON c.CustomerID = o.CustomerID
-INNER JOIN OrderDetails AS od
-    ON o.OrderID = od.OrderID
-INNER JOIN Products AS p
-    ON od.ProductID = p.ProductID
-```
-
-We connect the four tables to access customer information, order records, purchased quantities and product prices.
-
-**Step 3: Filter individual records**
-
-```sql
-WHERE o.OrderDate >= '2026-01-01'
-```
-
-Only orders placed from 1 January 2026 onwards are considered.
-
-**Step 4: Group records**
-
-```sql
-GROUP BY
-    c.CustomerID,
-    c.FirstName,
-    c.LastName
-```
-
-The records are grouped according to each customer.
-
-**Step 5: Filter grouped results**
-
-```sql
-HAVING SUM(od.Quantity * p.Price) > 50000
-```
-
-Only customers whose total spending exceeds KSh 50,000 are retained.
-
-**Step 6: Sort the results**
-
-```sql
-ORDER BY TotalSpent DESC;
-```
-
-Customers are displayed from the highest spender to the lowest.
-
-This example demonstrates how different SQL clauses work together to answer one business question.
-
-## 4. Combining CASE WHEN with Aggregate Functions and GROUP BY
-
-### Business problem
-
-The retail manager wants to understand the distribution of products according to their stock levels.
-
-Products should be classified into three categories:
-
-- Low Stock: Fewer than 10 units.
-- Moderate Stock: 10 to 50 units.
-- Sufficient Stock: More than 50 units.
-
-The manager wants to know how many products fall into each category.
-
-### SQL query
-
-```sql
-SELECT
-    CASE
-        WHEN Stock < 10 THEN 'Low Stock'
-        WHEN Stock <= 50 THEN 'Moderate Stock'
-        ELSE 'Sufficient Stock'
-    END AS StockCategory,
-    COUNT(*) AS TotalProducts
+SELECT ProductName, Price
 FROM Products
-GROUP BY
-    CASE
-        WHEN Stock < 10 THEN 'Low Stock'
-        WHEN Stock <= 50 THEN 'Moderate Stock'
-        ELSE 'Sufficient Stock'
-    END
-ORDER BY TotalProducts DESC;
+WHERE Price > (
+    SELECT AVG(Price)
+    FROM Products
+);
 ```
 
-### Understanding the query
+### Understanding how the query works
 
-- CASE WHEN assigns each product a stock category.
-- COUNT() calculates the number of products.
-- GROUP BY groups products according to their calculated categories.
-- ORDER BY displays the categories according to the number of products in each group.
+The query has two parts:
 
-The result provides a summary of the store's inventory distribution.
-
-## 5. Combining JOIN, GROUP BY, HAVING and CASE WHEN
-
-### Business problem
-
-Management wants to analyse customer purchasing behaviour by classifying customers according to the number of orders they have placed.
-
-The categories are:
-
-- Frequent Customer: More than 5 orders.
-- Regular Customer: Between 2 and 5 orders.
-- New Customer: Fewer than 2 orders.
-
-The report should display the customer's name, total number of orders and customer category.
-
-### SQL query
+**Inner query:**
 
 ```sql
-SELECT
-    c.CustomerID,
-    c.FirstName,
-    c.LastName,
-    COUNT(DISTINCT o.OrderID) AS TotalOrders,
-    CASE
-        WHEN COUNT(DISTINCT o.OrderID) > 5
-            THEN 'Frequent Customer'
-        WHEN COUNT(DISTINCT o.OrderID) >= 2
-            THEN 'Regular Customer'
-        ELSE 'New Customer'
-    END AS CustomerCategory
-FROM Customers AS c
-LEFT JOIN Orders AS o
-    ON c.CustomerID = o.CustomerID
-GROUP BY
-    c.CustomerID,
-    c.FirstName,
-    c.LastName
-ORDER BY TotalOrders DESC;
+SELECT AVG(Price)
+FROM Products;
 ```
 
-### Understanding the query
+This calculates the average price of all products.
 
-- LEFT JOIN ensures that customers without orders are also included.
-- COUNT(DISTINCT o.OrderID) calculates the number of unique orders for each customer.
-- GROUP BY creates a group for each customer.
-- CASE WHEN assigns a category based on the calculated order count.
-- ORDER BY sorts customers according to their order activity.
-
-This query demonstrates how conditional logic can be applied to aggregate results.
-
-## 6. Combining WHERE, GROUP BY and HAVING
-
-### Business problem
-
-The retail manager wants to identify product categories whose average product price exceeds KSh 10,000.
-
-However, only products currently in stock should be included in the analysis.
-
-### SQL query
+**Outer query:**
 
 ```sql
-SELECT
-    Category,
-    COUNT(*) AS TotalProducts,
-    AVG(Price) AS AveragePrice,
-    SUM(Stock) AS TotalStock
+SELECT ProductName, Price
 FROM Products
-WHERE Stock > 0
-GROUP BY Category
-HAVING AVG(Price) > 10000
-ORDER BY AveragePrice DESC;
+WHERE Price > average_price;
 ```
 
-### Understanding the query
+The outer query uses the result of the inner query to identify products whose prices are above the average.
 
-- WHERE excludes products that are out of stock.
-- GROUP BY organises the remaining products by category.
-- COUNT() calculates the number of products in each category.
-- AVG() calculates the average price.
-- SUM() calculates the total available stock.
-- HAVING retains categories whose average price exceeds KSh 10,000.
-- ORDER BY sorts the categories by average price.
+The database evaluates the subquery and uses its result when processing the main query.
 
-This example reinforces the difference between filtering individual records and filtering grouped results.
+## 3. Types of Nested Queries
 
-## 7. Combining JOINs with Conditional Aggregation
+Nested queries can be classified according to the type of result they return and how they interact with the outer query.
 
-### Business problem
+The main types include:
 
-Management wants to compare completed and pending orders for each customer.
+1. Single-row subqueries.
+2. Multiple-row subqueries.
+3. Multiple-column subqueries.
+4. Correlated subqueries.
 
-The report should display:
-- Customer name.
-- Number of completed orders.
-- Number of pending orders.
-- Total number of orders.
+## 4. Single-Row Subqueries
 
-### SQL query
+A single-row subquery returns one row of data.
+
+It is commonly used with comparison operators such as:
+
+- `=`
+- `>`
+- `<`
+- `>=`
+- `<=`
+- `<>`
+
+### Example 1: Finding Products Above the Average Price
+
+**Business problem:**
+
+The business wants to identify products whose prices are higher than the average price of all products.
+
+```sql
+SELECT
+    ProductID,
+    ProductName,
+    Price
+FROM Products
+WHERE Price > (
+    SELECT AVG(Price)
+    FROM Products
+);
+```
+
+**Explanation:**
+
+1. The inner query calculates the average price of all products.
+2. The outer query retrieves products from the Products table.
+3. The WHERE condition compares each product's price against the calculated average.
+4. Only products with prices above the average are returned.
+
+### Example 2: Finding the Most Expensive Product
+
+**Business problem:**
+
+The business wants to identify the product or products with the highest price.
+
+```sql
+SELECT
+    ProductID,
+    ProductName,
+    Price
+FROM Products
+WHERE Price = (
+    SELECT MAX(Price)
+    FROM Products
+);
+```
+
+**Explanation:**
+
+- The inner query identifies the highest price in the Products table.
+- The outer query retrieves products whose prices match that value.
+
+This approach can return more than one product if multiple products share the highest price.
+
+### Example 3: Finding Products More Expensive Than a Specific Product
+
+**Business problem:**
+
+The business wants to identify products that are more expensive than the product with ProductID 5.
+
+```sql
+SELECT
+    ProductName,
+    Price
+FROM Products
+WHERE Price > (
+    SELECT Price
+    FROM Products
+    WHERE ProductID = 5
+);
+```
+
+**Explanation:**
+
+- The inner query retrieves the price of the product whose ProductID is 5.
+- The outer query identifies products with prices greater than that value.
+
+The inner query must return only one row for this comparison to work.
+
+## 5. Multiple-Row Subqueries
+
+A multiple-row subquery returns more than one row.
+
+Since the inner query can return several values, ordinary single-value comparison operators such as `=` and `>` are generally not appropriate.
+
+Instead, SQL provides operators such as:
+
+- `IN`
+- `ANY`
+- `ALL`
+
+### 5.1 Using IN
+
+The `IN` operator checks whether a value matches any value returned by the subquery.
+
+**Business problem:**
+
+The business wants to identify customers who have placed at least one order.
+
+```sql
+SELECT
+    CustomerID,
+    FirstName,
+    LastName
+FROM Customers
+WHERE CustomerID IN (
+    SELECT CustomerID
+    FROM Orders
+);
+```
+
+**Explanation:**
+
+1. The inner query retrieves customer IDs from the Orders table.
+2. The outer query retrieves customers whose IDs appear in the inner query result.
+3. Customers without matching orders are excluded.
+
+The IN operator is useful when checking whether a value belongs to a list of values returned by a subquery.
+
+### 5.2 Using NOT IN
+
+`NOT IN` retrieves records whose values do not match any value returned by the subquery.
+
+**Business problem:**
+
+The business wants to identify customers who have never placed an order.
+
+```sql
+SELECT
+    CustomerID,
+    FirstName,
+    LastName
+FROM Customers
+WHERE CustomerID NOT IN (
+    SELECT CustomerID
+    FROM Orders
+);
+```
+
+**Explanation:**
+
+- The inner query retrieves customer IDs found in Orders.
+- The outer query retrieves customers whose IDs are not in that list.
+
+**Important:** `NOT IN` can produce unexpected results if the subquery returns NULL. If NULL values are possible, `NOT EXISTS` is often a safer alternative.
+
+### 5.3 Using ANY
+
+The `ANY` operator compares a value with the values returned by a subquery.
+
+The condition is true if the comparison is true for at least one value returned by the subquery.
+
+**Business problem:**
+
+The business wants to identify products whose prices are higher than at least one product in the Furniture category.
+
+```sql
+SELECT
+    ProductName,
+    Price
+FROM Products
+WHERE Price > ANY (
+    SELECT Price
+    FROM Products
+    WHERE Category = 'Furniture'
+);
+```
+
+**Explanation:**
+
+The query retrieves products whose prices are greater than at least one price returned by the inner query.
+
+For a greater-than comparison, this is effectively a comparison against the lowest value in the returned set.
+
+### 5.4 Using ALL
+
+The `ALL` operator compares a value against every value returned by the subquery.
+
+The condition is true only when the comparison is true for all returned values.
+
+**Business problem:**
+
+The business wants to identify products whose prices are higher than every product in the Furniture category.
+
+```sql
+SELECT
+    ProductName,
+    Price
+FROM Products
+WHERE Price > ALL (
+    SELECT Price
+    FROM Products
+    WHERE Category = 'Furniture'
+);
+```
+
+**Explanation:**
+
+The query returns products whose prices are greater than the prices of all products in the Furniture category.
+
+For a greater-than comparison, this is effectively a comparison against the highest value in the returned set.
+
+### Difference between ANY and ALL
+
+| ANY | ALL |
+|---|---|
+| Condition must be true for at least one returned value. | Condition must be true for every returned value. |
+| Uses an at-least-one comparison. | Uses an every-value comparison. |
+| `Price > ANY (...)` means greater than at least one price. | `Price > ALL (...)` means greater than every price. |
+
+## 6. Multiple-Column Subqueries
+
+A multiple-column subquery returns more than one column.
+
+It is useful when a comparison requires matching multiple values together.
+
+### Example: Finding Order Details Matching Specific Orders and Products
+
+```sql
+SELECT
+    OrderID,
+    ProductID,
+    Quantity
+FROM OrderDetails
+WHERE (OrderID, ProductID) IN (
+    SELECT OrderID, ProductID
+    FROM OrderDetails
+    WHERE Quantity > 5
+);
+```
+
+**Explanation:**
+
+- The inner query retrieves pairs of OrderID and ProductID where the quantity is greater than 5.
+- The outer query retrieves records whose OrderID and ProductID combinations match those pairs.
+
+The number and order of columns in the comparison must correspond to the columns returned by the subquery.
+
+## 7. Correlated Subqueries
+
+A correlated subquery is a subquery that references a column from the outer query.
+
+Unlike a simple subquery, which can be evaluated independently, a correlated subquery depends on the current row being processed by the outer query.
+
+It is useful when a comparison must be made separately for each record or group.
+
+### Example 1: Finding Products More Expensive Than Their Category Average
+
+**Business problem:**
+
+The business wants to identify products whose prices are higher than the average price of products in their respective categories.
+
+```sql
+SELECT
+    p1.ProductID,
+    p1.ProductName,
+    p1.Category,
+    p1.Price
+FROM Products p1
+WHERE p1.Price > (
+    SELECT AVG(p2.Price)
+    FROM Products p2
+    WHERE p2.Category = p1.Category
+);
+```
+
+**Explanation:**
+
+1. The outer query retrieves products from the Products table using the alias `p1`.
+2. The inner query calculates the average price of products.
+3. The condition `p2.Category = p1.Category` connects the inner query to the current product being evaluated.
+4. The outer query returns products whose prices exceed their own category's average.
+
+For example, a product in Electronics is compared against the average price of Electronics products, not the average price of all products.
+
+This is a correlated subquery because the inner query references `p1.Category` from the outer query.
+
+### Example 2: Finding Customers Who Have Placed Orders
+
+A correlated subquery can also be used with EXISTS.
+
+```sql
+SELECT
+    c.CustomerID,
+    c.FirstName,
+    c.LastName
+FROM Customers c
+WHERE EXISTS (
+    SELECT 1
+    FROM Orders o
+    WHERE o.CustomerID = c.CustomerID
+);
+```
+
+**Explanation:**
+
+- The outer query retrieves customers.
+- The inner query checks whether an order exists for the current customer.
+- EXISTS returns TRUE when at least one matching record is found.
+- Only customers with matching orders are returned.
+
+## 8. Using EXISTS and NOT EXISTS
+
+`EXISTS` and `NOT EXISTS` check whether a subquery returns at least one row.
+
+They are commonly used with correlated subqueries.
+
+### 8.1 EXISTS
+
+EXISTS returns TRUE if the inner query produces at least one row.
+
+**Business problem:**
+
+Find customers who have placed orders.
+
+```sql
+SELECT
+    CustomerID,
+    FirstName,
+    LastName
+FROM Customers c
+WHERE EXISTS (
+    SELECT 1
+    FROM Orders o
+    WHERE o.CustomerID = c.CustomerID
+);
+```
+
+### 8.2 NOT EXISTS
+
+NOT EXISTS returns TRUE if the inner query produces no matching rows.
+
+**Business problem:**
+
+Find customers who have never placed orders.
+
+```sql
+SELECT
+    CustomerID,
+    FirstName,
+    LastName
+FROM Customers c
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM Orders o
+    WHERE o.CustomerID = c.CustomerID
+);
+```
+
+### Difference between IN and EXISTS
+
+| IN | EXISTS |
+|---|---|
+| Checks whether a value matches a value in a subquery result. | Checks whether the subquery returns at least one row. |
+| Commonly used for comparing values against a list. | Commonly used for checking whether related records exist. |
+| Can be used with non-correlated subqueries. | Often used with correlated subqueries. |
+
+Both can solve similar problems, but their logic is different.
+
+## 9. Nested Queries with Aggregate Functions
+
+Subqueries can be combined with aggregate functions to answer more advanced business questions.
+
+### Example: Finding Customers Who Have Spent More Than the Average Customer Spending
+
+**Business problem:**
+
+The business wants to identify customers whose total spending is greater than the average total spending across customers who have placed orders.
 
 ```sql
 SELECT
     c.CustomerID,
     c.FirstName,
     c.LastName,
-
-    COUNT(
-        CASE
-            WHEN o.Status = 'Completed' THEN 1
-        END
-    ) AS CompletedOrders,
-
-    COUNT(
-        CASE
-            WHEN o.Status = 'Pending' THEN 1
-        END
-    ) AS PendingOrders,
-
-    COUNT(o.OrderID) AS TotalOrders
-
-FROM Customers AS c
-LEFT JOIN Orders AS o
+    SUM(od.Quantity * p.Price) AS TotalSpending
+FROM Customers c
+JOIN Orders o
     ON c.CustomerID = o.CustomerID
-
+JOIN OrderDetails od
+    ON o.OrderID = od.OrderID
+JOIN Products p
+    ON od.ProductID = p.ProductID
 GROUP BY
     c.CustomerID,
     c.FirstName,
     c.LastName
-
-ORDER BY TotalOrders DESC;
+HAVING SUM(od.Quantity * p.Price) > (
+    SELECT AVG(CustomerSpending)
+    FROM (
+        SELECT
+            o.CustomerID,
+            SUM(od.Quantity * p.Price) AS CustomerSpending
+        FROM Orders o
+        JOIN OrderDetails od
+            ON o.OrderID = od.OrderID
+        JOIN Products p
+            ON od.ProductID = p.ProductID
+        GROUP BY o.CustomerID
+    ) AS CustomerTotals
+);
 ```
 
-### Understanding the query
+**Explanation:**
 
-This query uses conditional aggregation to calculate different summaries from the same set of records.
+This query uses a subquery inside another subquery.
 
-For completed orders, CASE WHEN returns 1 when the order status is Completed. COUNT() then counts the non-NULL results.
+1. The innermost query calculates the total spending for each customer.
+2. The middle query treats those customer totals as a temporary result called `CustomerTotals`.
+3. The outer query calculates each customer's spending.
+4. HAVING compares each customer's total spending with the average spending calculated by the subquery.
+5. Only customers whose spending exceeds that average are returned.
 
-The same approach is used for pending orders.
+This is an example of a nested aggregate analysis.
 
-The LEFT JOIN ensures customers without orders remain in the report. Their order counts will be zero.
+**Note:** The example uses the current product prices stored in Products. If historical selling prices are recorded in OrderDetails, use those instead.
+
+## 10. Subqueries in Different SQL Clauses
+
+Subqueries are not limited to the WHERE clause. They can also be used in SELECT and FROM.
+
+### 10.1 Subquery in the SELECT Clause
+
+A subquery in SELECT can calculate an additional value for each row in the outer query.
+
+**Example: Displaying Each Product Alongside the Average Product Price**
+
+```sql
+SELECT
+    ProductName,
+    Price,
+    (
+        SELECT AVG(Price)
+        FROM Products
+    ) AS AveragePrice
+FROM Products;
+```
+
+The inner query calculates the average price once as a scalar result, which is displayed alongside each product.
+
+### 10.2 Subquery in the FROM Clause
+
+A subquery in the FROM clause creates a derived table.
+
+A derived table is a temporary result that the outer query can treat like a table.
+
+**Example: Finding Customers Whose Total Spending Exceeds KSh 50,000**
 
-This technique is particularly useful when building business reports and dashboards.
+```sql
+SELECT
+    CustomerID,
+    TotalSpending
+FROM (
+    SELECT
+        o.CustomerID,
+        SUM(od.Quantity * p.Price) AS TotalSpending
+    FROM Orders o
+    JOIN OrderDetails od
+        ON o.OrderID = od.OrderID
+    JOIN Products p
+        ON od.ProductID = p.ProductID
+    GROUP BY o.CustomerID
+) AS CustomerTotals
+WHERE TotalSpending > 50000;
+```
 
-## 8. Understanding How SQL Clauses Work Together
+**Explanation:**
 
-When writing combined queries, it is important to understand the logical processing order.
+1. The inner query calculates total spending for each customer.
+2. The result is given the alias `CustomerTotals`.
+3. The outer query treats this result as a temporary table.
+4. The WHERE clause filters customers whose spending exceeds KSh 50,000.
+
+In MySQL, a derived table in the FROM clause must have an alias.
 
-A simplified logical processing sequence is:
+## 11. Subqueries vs JOINs vs CTEs
 
-| Order | SQL clause | Purpose |
-|---:|---|---|
-| 1 | FROM | Identifies the source table |
-| 2 | JOIN / ON | Combines related tables |
-| 3 | WHERE | Filters individual records |
-| 4 | GROUP BY | Creates groups |
-| 5 | HAVING | Filters grouped results |
-| 6 | SELECT | Determines returned columns and calculations |
-| 7 | ORDER BY | Sorts the results |
-| 8 | LIMIT | Restricts the number of results |
+These SQL concepts can sometimes solve similar problems, but they serve different purposes.
 
-The order in which clauses are written is not exactly the same as the logical order in which SQL processes them.
+| Concept | Main purpose |
+|---|---|
+| Subquery | Uses the result of one query inside another query. |
+| JOIN | Combines related records from multiple tables. |
+| CTE | Creates a named temporary result set that can be referenced within a statement. |
+
+For example, customers who have placed orders can be retrieved using a subquery:
 
-Understanding this sequence helps students decide where each condition belongs.
+```sql
+SELECT *
+FROM Customers
+WHERE CustomerID IN (
+    SELECT CustomerID
+    FROM Orders
+);
+```
 
-## 9. Common Mistakes When Writing Combined Queries
+The same result can be retrieved using a JOIN:
 
-### Using WHERE instead of HAVING
+```sql
+SELECT DISTINCT
+    c.CustomerID,
+    c.FirstName,
+    c.LastName
+FROM Customers c
+JOIN Orders o
+    ON c.CustomerID = o.CustomerID;
+```
 
-WHERE filters individual records. HAVING filters grouped results.
+A CTE can also be used:
 
-For example, filtering customers based on their total spending requires HAVING because total spending is an aggregate calculation.
+```sql
+WITH CustomersWithOrders AS (
+    SELECT DISTINCT CustomerID
+    FROM Orders
+)
+SELECT
+    c.CustomerID,
+    c.FirstName,
+    c.LastName
+FROM Customers c
+JOIN CustomersWithOrders co
+    ON c.CustomerID = co.CustomerID;
+```
 
-### Forgetting GROUP BY
+The best approach depends on the problem, readability and query performance.
 
-When a query combines aggregate functions with ordinary selected columns, the non-aggregated columns generally need to be included in GROUP BY.
+## 12. Common Mistakes When Writing Nested Queries
 
-### Incorrect JOIN conditions
+### 1. Using a single-value operator with a multiple-row subquery
 
-Joining unrelated columns can produce incorrect results and unexpected record duplication.
+Incorrect:
 
-### Counting duplicated records
+```sql
+SELECT ProductName, Price
+FROM Products
+WHERE Price > (
+    SELECT Price
+    FROM Products
+    WHERE Category = 'Electronics'
+);
+```
 
-Joining an order to multiple order-detail records can cause an order to appear several times.
+If Electronics contains multiple products, the subquery may return several prices, causing an error.
 
-Use COUNT(DISTINCT OrderID) when the requirement is to count unique orders.
+A suitable alternative is:
 
-### Applying CASE WHEN in the wrong order
+```sql
+SELECT ProductName, Price
+FROM Products
+WHERE Price > ALL (
+    SELECT Price
+    FROM Products
+    WHERE Category = 'Electronics'
+);
+```
 
-SQL evaluates CASE conditions from top to bottom. More specific conditions should appear before broader conditions where they overlap.
+Use an operator that matches the number of values returned by the subquery.
 
-### Using incorrect aggregate calculations
+### 2. Forgetting parentheses
 
-Before writing a query, understand what each row represents and what should be counted or summed. A JOIN can change the number of rows, which can affect aggregate results.
+Subqueries must be enclosed in parentheses.
 
-## 10. Knowledge Check
+### 3. Forgetting aliases in derived tables
 
-1. Why are combined queries useful in data analysis?
-2. What is the difference between WHERE and HAVING?
-3. Why would a query require both JOIN and GROUP BY?
-4. How can CASE WHEN be used with aggregate functions?
-5. Why might COUNT(DISTINCT OrderID) be necessary after joining Orders and OrderDetails?
-6. What happens when a LEFT JOIN is used instead of an INNER JOIN?
-7. At what stage does SQL logically apply HAVING?
-8. Why is it important to understand the logical processing order of SQL clauses?
+Incorrect:
 
-## 11. Practical Exercise: Retail Business Analysis
+```sql
+SELECT *
+FROM (
+    SELECT CustomerID
+    FROM Orders
+);
+```
 
-The retail management team wants a comprehensive report to understand customer behaviour, product performance and inventory levels.
+Correct:
 
-Using the `retailstore1` database, write queries to answer the following business questions.
+```sql
+SELECT *
+FROM (
+    SELECT CustomerID
+    FROM Orders
+) AS CustomerList;
+```
 
-### Task 1: Customer Order Analysis
+### 4. Confusing correlated and non-correlated subqueries
 
-Retrieve each customer's name and the total number of orders they have placed.
+A non-correlated subquery can run independently of the outer query.
 
-Classify customers as:
+A correlated subquery references columns from the outer query and depends on its current row.
 
-- Frequent Customer: More than 5 orders.
-- Regular Customer: 2 to 5 orders.
-- New Customer: Fewer than 2 orders.
+### 5. Using NOT IN when NULL values are possible
 
-Include customers who have never placed an order.
+A NULL returned by a NOT IN subquery can cause the condition to evaluate to UNKNOWN rather than TRUE.
 
-### Task 2: Customer Spending Analysis
+Consider NOT EXISTS when NULL values may occur.
 
-Calculate the total amount spent by each customer.
+### 6. Forgetting that a subquery can return no rows
 
-Only consider orders placed from 1 January 2026 onwards.
+A comparison with a scalar subquery returning no rows generally produces NULL. Handle such cases when the business logic requires a default value or a different result.
 
-Display customers whose total spending exceeds KSh 50,000, sorted from the highest spender to the lowest.
+## 13. Practical Exercises
 
-### Task 3: Product Inventory Analysis
+Use the `retailstore1` database to complete the following tasks.
 
-Classify products according to their stock quantities:
+### Task 1: Products Above Average Price
 
-- Low Stock: Below 10.
-- Moderate Stock: 10 to 50.
-- Sufficient Stock: Above 50.
+Retrieve products whose prices are greater than the average price of all products.
 
-Calculate the number of products in each category and sort the results by product count.
+Display:
+- ProductID
+- ProductName
+- Price
 
-### Task 4: Product Category Analysis
+Use a single-row subquery.
 
-For each product category, calculate:
+### Task 2: Most Expensive Products
 
-- Number of products.
-- Average product price.
-- Total available stock.
+Retrieve the product or products with the highest price.
 
-Only include products with stock greater than zero.
+Display:
+- ProductID
+- ProductName
+- Price
 
-Display categories whose average product price exceeds KSh 10,000.
+Use MAX() inside a subquery.
 
-### Task 5: Order Status Analysis
+### Task 3: Customers with Orders
 
-For each customer, calculate:
+Retrieve customers who have placed at least one order.
 
-- Number of completed orders.
-- Number of pending orders.
-- Total number of orders.
+Display:
+- CustomerID
+- FirstName
+- LastName
 
-Sort the results by total orders in descending order.
+Use IN.
 
-### Task 6: Product Sales Analysis
+### Task 4: Customers Without Orders
 
-Using the Orders, OrderDetails and Products tables, calculate the total quantity ordered for each product.
+Retrieve customers who have never placed an order.
 
-Display only products whose total ordered quantity exceeds 10 units.
+Display:
+- CustomerID
+- FirstName
+- LastName
 
-### Task 7: Customer Classification
+Use NOT EXISTS.
 
-Calculate the total spending for each customer and classify them as:
+### Task 5: Products Above Category Average
 
-- High Value: Spending above KSh 100,000.
-- Medium Value: Spending between KSh 50,000 and KSh 100,000.
-- Low Value: Spending below KSh 50,000.
+Retrieve products whose prices are greater than the average price of products in their respective categories.
 
-Display the customer's name, total spending and assigned category.
+Display:
+- ProductID
+- ProductName
+- Category
+- Price
 
-## 12. Lesson Summary
+Use a correlated subquery.
 
-Combined SQL queries bring together multiple SQL concepts to answer realistic business questions.
+### Task 6: Products More Expensive Than Furniture
 
-In this lesson, we applied:
+Retrieve products whose prices are higher than every product in the Furniture category.
 
-- SELECT to retrieve required information.
-- JOIN to combine related tables.
-- WHERE to filter individual records.
-- Aggregate functions to calculate summaries.
-- GROUP BY to organise records into groups.
-- HAVING to filter grouped results.
-- CASE WHEN to apply conditional classifications.
-- ORDER BY to sort results.
+Use ALL.
 
-The key skill is not simply memorising SQL syntax. It is understanding a business question, identifying the information required, and selecting the appropriate SQL clauses to construct a query that answers it.
+### Task 7: Products in a Price Range
+
+Retrieve products whose prices are greater than at least one product in the Electronics category.
+
+Use ANY.
+
+### Task 8: Customer Spending Analysis
+
+Calculate the total spending for each customer and retrieve customers whose total spending exceeds KSh 50,000.
+
+Use a subquery in the FROM clause.
+
+### Task 9: Products Never Ordered
+
+Retrieve products that have never appeared in the OrderDetails table.
+
+Use NOT EXISTS.
+
+### Task 10: Average Customer Spending
+
+Retrieve customers whose total spending is greater than the average total spending across customers who have placed orders.
+
+Use nested queries and aggregate functions.
+
+## 14. Lesson Summary
+
+Nested queries allow one SQL query to use the result of another query.
+
+They are useful when a business problem requires an intermediate calculation, comparison, or existence check before the final result can be retrieved.
+
+The key concepts covered include:
+
+- Single-row subqueries for comparisons against one value.
+- Multiple-row subqueries using IN, ANY and ALL.
+- Multiple-column subqueries for comparing combinations of values.
+- Correlated subqueries that depend on the outer query.
+- EXISTS and NOT EXISTS for checking whether related records exist.
+- Subqueries in SELECT, FROM and WHERE clauses.
+
+When writing a nested query, first identify what information the inner query needs to retrieve. Then determine how the outer query will use that result to answer the business question.
