@@ -78,6 +78,9 @@ Steps:
 1. Create a **Sub-Category Set**.
 2. Go to **Worksheet → Actions → Add Action → Change Set Values**.
 
+1. Assign values and remove values from set
+2. Add values and remove values from set
+
 ---
 
 ### Combining Sets and Calculated Fields
@@ -89,8 +92,13 @@ Fields:
 
 Steps:
 1. Create a **Hierarchy**: Category → Sub-Category.
-2. Create a **Sub-Category Set**.
-3. Create a calculated field for **Asymmetric Drill Down**.
+2. Category → Sub-Category on rows
+3. Profit on columns 
+4. Create a **Category Set**.
+5. Category set on rows
+6. Create a calculated field for **Asymmetric Drill Down**.
+7. Drop it on rows
+8. Add a set action - Assign values and remove values 
 
 Logic:
 - If Category Set is selected → Show Sub-Category  
@@ -123,6 +131,7 @@ Steps:
 ```
 
 3. Use the calculated field to **Highlight the selected Category**.
+4. Drop Highlight on color and size
 4. Sort values **Descending**.
 5. Adjust sizes and **reverse the axis if necessary**.
 
@@ -212,3 +221,10 @@ Steps:
 2. Edit the Tooltip.
 3. Click **Insert → Sheets → Viz in Tooltip**.
 4. Set **Maximum Width = 600**.
+
+
+
+CASE [Change measure]
+WHEN 'Sales' THEN [Sales]
+WHEN 'Profit' THEN [Profit]
+END
