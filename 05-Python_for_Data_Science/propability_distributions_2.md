@@ -618,13 +618,7 @@ plt.figure(figsize=(9, 4))
 sns.countplot(
     data=diamonds,
     x='cut',
-    order=[
-        'Fair',
-        'Good',
-        'Very Good',
-        'Premium',
-        'Ideal'
-    ]
+    order=[ 'Fair','Good','Very Good','Premium','Ideal']
 )
 
 plt.title("Distribution of Cut Quality across 53,940 Diamonds")
